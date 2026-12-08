@@ -107,6 +107,34 @@ describe("the client's shape", () => {
     expect(typeof client.health).toBe("function");
   });
 
+  it("asks for typeahead suggestions and passes the locale on text logging", async () => {
+    const urls: string[] = [];
+    const answers = [
+      '{"query":"appl","suggestions":[{"id":"tc_food_01HZX","name":"Apples","brand":null}]}',
+      '{"text":"a pint of milk","transcript":"a pint of milk","items":[],"query":"a pint of milk","search_type":"keyword","page":0,"page_size":10,"page_size_clamped":false,"total_results":0,"has_more":false,"results":[]}',
+    ];
+    const fetchImpl = (async (input: unknown) => {
+      urls.push(String(input));
+      const body = answers[urls.length - 1]!;
+      return {
+        status: 200,
+        headers: new Headers({ "Content-Type": "application/json", "X-Request-Id": "req_test" }),
+        text: async () => body,
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const client = rn.createTrackCoreClient({ apiKey, baseUrl: "http://127.0.0.1:1", fetch: fetchImpl });
+
+    const found = await client.foods.autocomplete({ q: "appl", limit: 5 });
+    expect(new URL(urls[0]!).pathname).toBe("/v1/foods/autocomplete");
+    expect(new URL(urls[0]!).searchParams.get("q")).toBe("appl");
+    expect(new URL(urls[0]!).searchParams.get("limit")).toBe("5");
+    expect(found.suggestions[0]).toEqual({ id: "tc_food_01HZX", name: "Apples", brand: null });
+
+    await client.nlp.search("a pint of milk", { locale: "en-GB" });
+    expect(new URL(urls[1]!).pathname).toBe("/v1/nlp");
+    expect(new URL(urls[1]!).searchParams.get("locale")).toBe("en-GB");
+  });
+
   it("exposes the profile, goals, health values and the calculator (0019)", () => {
     const client = rn.createTrackCoreClient({ apiKey, baseUrl: "http://127.0.0.1:1" });
     expect(typeof client.profile.get).toBe("function");

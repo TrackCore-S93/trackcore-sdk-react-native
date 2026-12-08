@@ -339,6 +339,31 @@ describe("the body-carrying POSTs carry it too — label, image and NLP", () => 
     expect(call.contentType).toMatch(/^multipart\/form-data; boundary=/);
   });
 
+  it("reads a recipe's ingredients and renames it in place with one PATCH", async () => {
+    const RECIPE =
+      '{"food_id":"tc_food_9","food_type":"recipe","name":"Monday breakfast","brand":null,"servings":[],' +
+      '"ingredients":[{"food_id":"tc_food_1","serving_id":"tc_srv_1_0","quantity":0.50,"note":null,"name":"Porridge oats"}]}';
+    const sent: { url: string; method: string; body: unknown }[] = [];
+    const fetchImpl: FetchLike = async (url, init) => {
+      sent.push({ url: String(url), method: String(init.method ?? "GET"), body: init.body });
+      return new Response(RECIPE, { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    const client = createTrackCoreClient({ apiKey: API_KEY, baseUrl: BASE_URL, fetch: fetchImpl });
+    client.setUser("user_recipes");
+
+    const recipe = await client.foods.get("tc_food_9");
+    const line = recipe.ingredients?.[0];
+    expect(line?.name).toBe("Porridge oats");
+    // A quantity is a Decimal here as everywhere: 0.50 keeps its zero.
+    expect(line?.quantity.toString()).toBe("0.50");
+
+    const renamed = await client.foods.recipes.update("tc_food_9", { name: "Monday breakfast" });
+    expect(sent[1]?.method).toBe("PATCH");
+    expect(sent[1]?.url).toBe(`${BASE_URL}/v1/foods/custom/tc_food_9`);
+    expect(String(sent[1]?.body)).toBe('{"name":"Monday breakfast"}');
+    expect(renamed.food_id).toBe("tc_food_9");
+  });
+
   it("carries a follow-up's context: in the JSON body, and as a form field beside a recording", async () => {
     const MEAL =
       '{"text":"2 eggs. add 1 chicken breast","transcript":"add 1 chicken breast","items":[],"results":[]}';

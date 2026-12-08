@@ -1,0 +1,38 @@
+name: Checks
+
+# Types, tests and the build, on every push and pull request.
+#
+# Until this existed the tests ran in one place: release.yml, on a tag. A
+# commit to main was checked by nobody until the day it was released, which is
+# the day a failure costs most.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # `npm ci` builds too: the package's `prepare` script runs the build.
+      # It also proves the pinned @trackcore/sdk release still downloads and
+      # still matches the hash in the lockfile.
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test

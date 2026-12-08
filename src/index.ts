@@ -158,6 +158,7 @@ export {
 // ---------------------------------------------------------------------------
 export {
   searchFoods,
+  autocompleteFoods,
   getFood,
   batchFoods,
   lookupBarcode,
@@ -169,6 +170,7 @@ export {
   type HasTransport,
   type LookupBarcodeOptions,
   type SearchFoodsParams,
+  type AutocompleteFoodsParams,
 } from "@trackcore/sdk";
 
 // ---------------------------------------------------------------------------
@@ -199,6 +201,8 @@ export type {
   ProvenanceSource,
   ReconciliationBasis,
   ReconciliationReason,
+  AutocompleteResults,
+  FoodSuggestion,
   SearchResults,
   Serving,
   ServingId,
@@ -291,7 +295,9 @@ export type {
   UpdateCustomFoodParams,
   ListOwnFoodsParams,
   RecipeIngredient,
+  RecipeIngredientLine,
   CreateRecipeParams,
+  UpdateRecipeParams,
   CreateSessionParams,
   DailyNutrition,
   DiaryMealEntry,

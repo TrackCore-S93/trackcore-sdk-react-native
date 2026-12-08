@@ -75,6 +75,8 @@ import {
   type JsonObject,
   type SearchFoodsParams,
   type SearchResults,
+  type AutocompleteFoodsParams,
+  type AutocompleteResults,
   type NlpResult,
   type Transport,
   type DayParams,
@@ -89,6 +91,7 @@ import {
   type ListOwnFoodsParams,
   type OwnFoodPage,
   type CreateRecipeParams,
+  type UpdateRecipeParams,
   type DailyNutrition,
   type DiaryMeals,
   type DiaryRange,
@@ -380,7 +383,11 @@ export class TrackCoreClient {
     /** `DELETE /v1/diary/entries/{id}`. */
     deleteEntry: (entryId: string, options?: { signal?: AbortSignal }): Promise<DeletionReceipt> =>
       this.inner.diary.deleteEntry(entryId, options),
-    /** `POST /v1/diary/entries/reorder`. Name every entry in the meal. */
+    /**
+     * `POST /v1/diary/entries/reorder`. The entries named come first, in the
+     * order sent; any entry of the meal left out follows them in the order it
+     * already had. The result's `entry_ids` is the whole meal's final order.
+     */
     reorder: (params: { mealId: string; entryIds: readonly string[]; signal?: AbortSignal }): Promise<ReorderResult> =>
       this.inner.diary.reorder(params),
     /** `POST /v1/diary/meals`. Same minute merges and returns 200 (DM-M1). */
@@ -507,6 +514,17 @@ export class TrackCoreClient {
      */
     search: (params: SearchFoodsParams): Promise<SearchResults> => this.inner.foods.search(params),
     /**
+     * `GET /v1/foods/autocomplete?q=…`: the list a search box shows while the
+     * user types. Each suggestion is a `name`, a `brand` and an `id`; the id
+     * is the food's TrackCore id, so `foods.get(suggestion.id)` opens the food
+     * the user tapped. `limit` is 1 to 20, default 8.
+     *
+     * Nothing matching is `suggestions: []`, never an error. Metered as
+     * `nutrition.search`, the same as a search.
+     */
+    autocomplete: (params: AutocompleteFoodsParams): Promise<AutocompleteResults> =>
+      this.inner.foods.autocomplete(params),
+    /**
      * `GET /v1/foods/{food_id}` (US-1, US-2, US-6).
      *
      * `ResourceError` with code `food_gone` (410) when the provider no longer
@@ -545,10 +563,23 @@ export class TrackCoreClient {
       delete: (foodId: string, options?: { signal?: AbortSignal }): Promise<DeletionReceipt> =>
         this.inner.foods.custom.delete(foodId, options),
     },
-    /** `POST /v1/foods/recipes`. Nutrition is summed server-side, losing nothing. */
+    /**
+     * `POST /v1/foods/recipes`. Nutrition is summed server-side, losing
+     * nothing. The recipe comes back with its `ingredients`, and so does every
+     * later read of it: each one's `food_id`, `serving_id`, `quantity`, `note`
+     * and `name`.
+     */
     recipes: {
       create: (params: CreateRecipeParams): Promise<Food> =>
         this.inner.foods.recipes.create(params),
+      /**
+       * Rename a recipe in place: `name` and `brand`, and nothing else. The
+       * recipe keeps its `food_id`, its ingredients and its nutrition, so a
+       * saved meal is renamed with this one call and not by making a new
+       * recipe and deleting the old one. From 0.13.0.
+       */
+      update: (foodId: string, params: UpdateRecipeParams): Promise<Food> =>
+        this.inner.foods.recipes.update(foodId, params),
     },
   };
 
@@ -611,6 +642,9 @@ export class TrackCoreClient {
      *
      * Pass `context` (the previous result's `text`) to apply the sentence to
      * a meal already described; the result is then the whole meal.
+     *
+     * Pass `locale` (for example `"en-GB"`) so food words and a spoken pint
+     * are read the way the user's country uses them.
      */
     search: (text: string, options?: SearchSpeechOptions): Promise<NlpResult> =>
       this.inner.nlp.search(text, options),
@@ -623,6 +657,8 @@ export class TrackCoreClient {
      * two eggs", "remove the chicken breast") pass `context`, the previous
      * result's `text`. One call returns the new recording's `transcript`,
      * the combined `text`, and the whole meal as it now stands.
+     *
+     * `locale` (for example `"en-GB"`) works here as it does for `search`.
      */
     fromSpeech: (audio: LabelImage, options?: SearchSpeechOptions): Promise<NlpResult> =>
       this.inner.nlp.fromSpeech(audio, options),

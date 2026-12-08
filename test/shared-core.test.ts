@@ -87,6 +87,7 @@ describe("transport, retry and errors are one implementation", () => {
 
   it("exports the same resource functions and published limits", () => {
     expect(rn.searchFoods).toBe(js.searchFoods);
+    expect(rn.autocompleteFoods).toBe(js.autocompleteFoods);
     expect(rn.getFood).toBe(js.getFood);
     expect(rn.batchFoods).toBe(js.batchFoods);
     expect(rn.BATCH_MAX_IDS).toBe(100);

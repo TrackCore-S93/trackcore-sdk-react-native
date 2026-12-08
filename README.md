@@ -161,6 +161,17 @@ for (const [name, nutrient] of Object.entries(food.servings[0].nutrition)) {
 }
 ```
 
+A search box that suggests while the user types:
+
+```ts
+const { suggestions } = await client.foods.autocomplete({ q: typed, limit: 8 });
+// Each one is { id, name, brand }. The id opens the food the user tapped.
+const picked = await client.foods.get(suggestions[0].id);
+```
+
+`q` is 2 to 200 characters and `limit` is 1 to 20. Nothing matching is an
+empty list, never an error.
+
 A batch read, where the interesting part is the failures:
 
 ```ts
@@ -327,6 +338,29 @@ its `https` address as `imageUrl` to `client.foods.custom.create` or
 `client.foods.custom.update`. It comes back as `food.image_url`. TrackCore
 stores the link, not the image.
 
+## Recipes: ingredients on every read, and a rename
+
+Every read of a recipe returns what it is made of, in the order the
+ingredients were given, and so does the recipe `foods.recipes.create` returns.
+
+```ts
+const recipe = await client.foods.get(recipeId);          // or foods.batch, or diary.listOwnFoods
+for (const line of recipe.ingredients ?? []) {
+  line.name;          // "Porridge oats"
+  line.quantity;      // Decimal: 40
+  line.food_id;       // to read the ingredient itself
+}
+
+// Rename it in place. One call: the id, the ingredients and the nutrition stay.
+await client.foods.recipes.update(recipe.food_id, { name: "Monday breakfast" });
+```
+
+`ingredients` is `null` on a food that is not a recipe. The name of one of the
+user's own foods is its name now; the name of any other food is its name when
+the recipe was made. Only a recipe's `name` and `brand` can be changed:
+`servings`, `defaultServingId` and `imageUrl` are refused for a recipe as a
+`RequestError` with reason `recipe_not_editable`.
+
 ## Voice log: speak again to change the meal
 
 `client.nlp.fromSpeech` turns a recording into a meal. To let the user add to
@@ -359,6 +393,17 @@ function VoiceLog() {
 `context` is always the previous result's `text`. Nothing is kept on the
 server between calls, so pass it every time. `client.nlp.search` takes the
 same option for typed text.
+
+Both calls also take `locale`, the user's language and country:
+
+```ts
+const meal = await client.nlp.search("a pint of milk and chips", { locale: "en-GB" });
+```
+
+With `en-GB` "chips" are fries and a pint is 568 ml. With `en-US` chips are
+potato chips and a pint is 473 ml. Without it the sentence is read as written.
+A value that is not a language with an optional country (`en`, `en-GB`) is a
+`RequestError` naming `locale`.
 
 - `context` may be at most 1000 characters. A longer one is a
   `RequestError` with reason `context_too_long`; start a new meal.
